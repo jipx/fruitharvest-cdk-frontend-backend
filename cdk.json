@@ -1,0 +1,10 @@
+{
+  "app": "python app.py",
+  "context": {
+    "@aws-cdk/core:bootstrapQualifier": "fh2026",
+    "region": "ap-southeast-1",
+    "backendRepoUrl": "https://github.com/YOUR_USERNAME/YOUR_BACKEND_REPO.git",
+    "backendRepoBranch": "main",
+    "frontendViewerProtocolPolicy": "redirect-to-https"
+  }
+}

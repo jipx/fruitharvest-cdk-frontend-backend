@@ -1,0 +1,142 @@
+{
+  "info": {
+    "name": "FruitHarvest API - MVC Validation Idempotency",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "FruitHarvest backend API tests with validation and Idempotency-Key headers."
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "GET Ready",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ready" }
+        },
+        {
+          "name": "GET Deep Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health/deep" }
+        }
+      ]
+    },
+    {
+      "name": "02 Products",
+      "item": [
+        {
+          "name": "List Products",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/products" }
+        },
+        {
+          "name": "Create Product - Idempotent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{productCreateKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fuji Apple\",\n  \"sku\": \"APPLE-FUJI-001\",\n  \"price\": 3.8,\n  \"category\": \"Fruit\",\n  \"unit\": \"kg\",\n  \"description\": \"Fresh Fuji apples\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.productId) pm.environment.set('productId', json.productId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Product",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/products/{{productId}}" }
+        },
+        {
+          "name": "Update Product - Idempotent",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{productUpdateKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fuji Apple Premium\",\n  \"sku\": \"APPLE-FUJI-001\",\n  \"price\": 4.2,\n  \"category\": \"Fruit\",\n  \"unit\": \"kg\",\n  \"description\": \"Premium Fuji apples\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Delete Product",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/products/{{productId}}" }
+        }
+      ]
+    },
+    {
+      "name": "03 Inventory",
+      "item": [
+        {
+          "name": "Update Inventory - Idempotent",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{inventoryUpdateKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"warehouseId\": \"MAIN\",\n  \"stock\": 120\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/inventory/{{productId}}"
+          }
+        },
+        {
+          "name": "Get Inventory",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/inventory/{{productId}}?warehouseId=MAIN" }
+        }
+      ]
+    },
+    {
+      "name": "04 Upload",
+      "item": [
+        {
+          "name": "Create Upload URL - Idempotent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{uploadUrlKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"apple.jpg\",\n  \"contentType\": \"image/jpeg\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/upload-url"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.uploadUrl) pm.environment.set('uploadUrl', json.uploadUrl);",
+                  "if (json.imageKey) pm.environment.set('imageKey', json.imageKey);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

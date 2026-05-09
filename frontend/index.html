@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FruitHarvest Admin</title>
+  <script src="./config.js"></script>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f6f8fb;color:#172033}header{background:#0f172a;color:white;padding:20px 28px}.wrap{max-width:1100px;margin:24px auto;padding:0 18px}.card{background:white;border:1px solid #e5e7eb;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 8px 24px rgba(15,23,42,.06)}button{background:#2563eb;color:white;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}input,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.muted{color:#64748b}.ok{color:#15803d}.bad{color:#b91c1c}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:12px;overflow:auto}.product{border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:10px 0}</style>
+</head>
+<body>
+<header>
+  <h1>FruitHarvest Admin</h1>
+  <p>Frontend on S3 + CloudFront, backend on ALB + private EC2.</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2>Connection</h2>
+    <p>API URL: <code id="apiUrl"></code></p>
+    <button onclick="health()">Test Health</button>
+    <button onclick="loadProducts()">Load Products</button>
+    <p id="status" class="muted">Ready.</p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Create Product</h2>
+      <input id="name" placeholder="Name" value="Fuji Apple" />
+      <input id="sku" placeholder="SKU" value="APPLE-FUJI-001" />
+      <input id="price" placeholder="Price" value="3.80" />
+      <input id="category" placeholder="Category" value="Fruit" />
+      <input id="unit" placeholder="Unit" value="kg" />
+      <textarea id="description" placeholder="Description">Fresh Fuji apples</textarea>
+      <button onclick="createProduct()">Create</button>
+    </div>
+    <div class="card">
+      <h2>Inventory</h2>
+      <input id="productId" placeholder="Product ID" />
+      <input id="warehouseId" placeholder="Warehouse ID" value="MAIN" />
+      <input id="stock" placeholder="Stock" value="120" />
+      <button onclick="updateInventory()">Update Inventory</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Products</h2>
+    <div id="products"></div>
+  </div>
+
+  <div class="card">
+    <h2>Raw Response</h2>
+    <pre id="raw">{}</pre>
+  </div>
+</div>
+<script>
+const API = (window.FRUIT_HARVEST_CONFIG && window.FRUIT_HARVEST_CONFIG.API_URL) || "http://localhost:3000";
+document.getElementById('apiUrl').textContent = API;
+function setStatus(msg, ok=true){ const el=document.getElementById('status'); el.textContent=msg; el.className=ok?'ok':'bad'; }
+function showRaw(obj){ document.getElementById('raw').textContent = JSON.stringify(obj,null,2); }
+function makeIdempotencyKey(prefix){ return `${prefix}-${crypto.randomUUID()}`; }
+async function request(path, opts={}){ const r = await fetch(API + path, opts); const data = await r.json().catch(()=>({status:r.status})); if(!r.ok) throw new Error(data.message || data.error || r.statusText); showRaw(data); return data; }
+async function health(){ try{ const data=await request('/health'); setStatus('Backend healthy'); }catch(e){ setStatus(e.message,false); } }
+async function loadProducts(){ try{ const data=await request('/api/v1/products'); const list=data.items||[]; document.getElementById('products').innerHTML=list.map(p=>`<div class="product"><b>${p.name}</b><br><span class="muted">${p.productId}</span><br>SKU: ${p.sku} | Price: ${p.price}</div>`).join('') || '<p class="muted">No products yet.</p>'; setStatus('Products loaded'); }catch(e){ setStatus(e.message,false); } }
+async function createProduct(){ try{ const body={name:name.value,sku:sku.value,price:Number(price.value),category:category.value,unit:unit.value,description:description.value}; const data=await request('/api/v1/products',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':makeIdempotencyKey('create-product')},body:JSON.stringify(body)}); productId.value=data.productId; setStatus('Product created'); loadProducts(); }catch(e){ setStatus(e.message,false); } }
+async function updateInventory(){ try{ const body={warehouseId:warehouseId.value,stock:Number(stock.value)}; await request('/api/v1/inventory/'+productId.value,{method:'PUT',headers:{'Content-Type':'application/json','Idempotency-Key':makeIdempotencyKey('update-inventory')},body:JSON.stringify(body)}); setStatus('Inventory updated'); }catch(e){ setStatus(e.message,false); } }
+</script>
+</body>
+</html>
